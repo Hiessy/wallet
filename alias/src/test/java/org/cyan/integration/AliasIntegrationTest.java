@@ -12,15 +12,17 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.KafkaContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.kafka.ConfluentKafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -33,15 +35,14 @@ class AliasIntegrationTest {
 
     @Container // Automatically start and stop the container
     private static final PostgreSQLContainer<?> postgres =
-            new PostgreSQLContainer<>("postgres:15-alpine")
-                    .withDatabaseName("banking_db")
+            new PostgreSQLContainer<>("postgres:17")
+                    .withDatabaseName("banking")
                     .withUsername("postgres")
                     .withPassword("password");
 
     @Container // Automatically start and stop the container
-    private static final KafkaContainer kafka =
-            new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:latest"))
-                    .withEnv("KAFKA_ADVERTISED_LISTENERS", "PLAINTEXT://localhost:9092");
+    private static final ConfluentKafkaContainer kafka =
+            new ConfluentKafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:8.4.1"));
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
@@ -59,6 +60,9 @@ class AliasIntegrationTest {
 
     @Autowired
     private AliasRepository aliasRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Autowired
     private KafkaTemplate<String, AliasRegisteredEvent> kafkaTemplate;
@@ -85,7 +89,9 @@ class AliasIntegrationTest {
                 .andExpect(status().isNoContent());
 
         // Verify alias exists in the database
-        assertTrue(aliasRepository.findByName("JohnDoe123").isPresent());
+        Alias saved = aliasRepository.findByName("JohnDoe123").orElseThrow();
+        assertNotEquals("password", saved.getPassword());
+        assertTrue(passwordEncoder.matches("password", saved.getPassword()));
     }
 
     @Test
