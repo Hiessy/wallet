@@ -33,7 +33,7 @@ class EventListenerTest {
     void listenAliasCreatedEvent_WhenAliasDoesNotExist_ShouldCreateNewAccount() {
         // Arrange
         AliasCreatedEvent event = new AliasCreatedEvent(123L, "new-alias");
-        Mockito.when(accountRepository.findByAlias(event.getAlias())).thenReturn(Optional.empty());
+        Mockito.when(accountRepository.findByAlias(event.getName())).thenReturn(Optional.empty());
         Mockito.when(accountRepository.save(ArgumentMatchers.any(Account.class))).thenAnswer(invocation -> {
             Account a = invocation.getArgument(0);
             a.setId(1L);
@@ -44,7 +44,7 @@ class EventListenerTest {
         eventListener.listenAliasCreatedEvent(event);
 
         // Assert
-        Mockito.verify(accountRepository).findByAlias(event.getAlias());
+        Mockito.verify(accountRepository).findByAlias(event.getName());
 
         ArgumentCaptor<Account> accountCaptor = ArgumentCaptor.forClass(Account.class);
         Mockito.verify(accountRepository).save(accountCaptor.capture());
@@ -63,13 +63,13 @@ class EventListenerTest {
         AliasCreatedEvent event = new AliasCreatedEvent(123L, "existing-alias");
         Account existingAccount = Account.builder().id(1L).alias("existing-alias").build();
 
-        Mockito.when(accountRepository.findByAlias(event.getAlias())).thenReturn(Optional.of(existingAccount));
+        Mockito.when(accountRepository.findByAlias(event.getName())).thenReturn(Optional.of(existingAccount));
 
         // Act
         eventListener.listenAliasCreatedEvent(event);
 
         // Assert
-        Mockito.verify(accountRepository).findByAlias(event.getAlias());
+        Mockito.verify(accountRepository).findByAlias(event.getName());
         Mockito.verify(accountRepository, Mockito.never()).save(ArgumentMatchers.any(Account.class));
         Mockito.verify(kafkaTemplate, Mockito.never()).send(ArgumentMatchers.eq("account-events-topic"), ArgumentMatchers.any(AccountEvent.class));
     }
@@ -100,7 +100,7 @@ class EventListenerTest {
     void processAliasCreation_ShouldCreateAccountAndPublishEvent() {
         // Arrange
         AliasCreatedEvent event = new AliasCreatedEvent(123L, "new-alias");
-        Mockito.when(accountRepository.findByAlias(event.getAlias())).thenReturn(Optional.empty());
+        Mockito.when(accountRepository.findByAlias(event.getName())).thenReturn(Optional.empty());
         Mockito.when(accountRepository.save(ArgumentMatchers.any(Account.class))).thenAnswer(invocation -> {
             Account a = invocation.getArgument(0);
             a.setId(1L);

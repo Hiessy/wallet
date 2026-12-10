@@ -24,7 +24,8 @@ public class EventListener {
         this.kafkaTemplate = kafkaTemplate;
     }
 
-    @KafkaListener(topics = "${app.kafka.topics.alias-created}", groupId = "account-service-group")
+    @KafkaListener(topics = "${app.kafka.topics.alias-created}", groupId = "account-service-group",
+            containerFactory = "aliasCreatedKafkaListenerContainerFactory")
     public void listenAliasCreatedEvent(AliasCreatedEvent event) {
         log.info("Received AliasCreatedEvent: {}", event);
         try {
@@ -40,9 +41,9 @@ public class EventListener {
         log.info("Processing alias creation event: {}", event);
 
         // Check if account with this alias already exists
-        if (accountRepository.findByAlias(event.getAlias()).isEmpty()) {
+        if (accountRepository.findByAlias(event.getName()).isEmpty()) {
             Account newAccount = Account.builder()
-                    .alias(event.getAlias())
+                    .alias(event.getName())
                     .bankName("Default Bank") // Can be configured
                     .balance(BigDecimal.ZERO)
                     .build();
